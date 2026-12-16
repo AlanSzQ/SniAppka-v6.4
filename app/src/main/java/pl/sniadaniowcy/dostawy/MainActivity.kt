@@ -1667,7 +1667,6 @@ private fun OrderCard(
                         val deliveryInteraction = remember { MutableInteractionSource() }
                         val deliveryPressed by deliveryInteraction.collectIsPressedAsState()
                         var deliveryConfirming by remember(order.id) { mutableStateOf(false) }
-                        val deliveryScope = rememberCoroutineScope()
                         val deliveryScale by animateFloatAsState(
                             targetValue = when {
                                 deliveryConfirming -> 1.18f
@@ -1742,13 +1741,7 @@ private fun OrderCard(
                         Button(
                             onClick = {
                                 if (!deliveryConfirming) {
-                                    deliveryConfirming = true
-                                    deliveryScope.launch {
-                                        delay(130)
-                                        deliveryConfirming = false
-                                        delay(120)
-                                        onDelivered(order.id, true)
-                                    }
+                                    onDelivered(order.id, true)
                                 }
                             },
                             enabled = !deliveryConfirming,
