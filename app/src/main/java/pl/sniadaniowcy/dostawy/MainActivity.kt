@@ -1011,6 +1011,12 @@ private fun WalletScreen(
     var canPrice by remember { mutableStateOf(prefs.getString("cans_price", "6.5") ?: "6.5") }
     var cansPerPack by remember { mutableStateOf(prefs.getString("cans_per_pack", "12") ?: "12") }
     var walletMode by remember { mutableIntStateOf(0) }
+    var moreUnlocked by remember { mutableStateOf(false) }
+    var pinDialogOpen by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinConfirm by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf<String?>(null) }
+    val storedWalletPin = prefs.getString("wallet_more_pin", null)
     fun persist(newBalance: Double, newHistory: List<WalletTransaction>) {
         balance = newBalance
         history = newHistory.takeLast(20)
@@ -1029,12 +1035,16 @@ private fun WalletScreen(
         LazyColumn(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 18.dp)) {
             item {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF171717)), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text("AKTUALNIE W NERCE", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(money(balance), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
-                        Text("Każda zmiana jest zapisywana w historii", color = Color.LightGray, fontSize = 12.sp)
+                    Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("AKTUALNE SALDO", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(money(balance), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
                     }
                 }
+            }
+            item {
+                OutlinedButton(onClick = {
+                    pinInput = ""; pinConfirm = ""; pinError = null; pinDialogOpen = true
+                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text(if (moreUnlocked) "Ukryj więcej" else "Więcej") }
             }
             item {
                 TabRow(selectedTabIndex = walletMode, containerColor = Color(0xFFF3F3F3), contentColor = Color.Black) {
@@ -1071,7 +1081,7 @@ private fun WalletScreen(
                     }, modifier = Modifier.fillMaxWidth()
                 ) { Text("Ustaw stan na tę kwotę") }
             }
-            item {
+            if (moreUnlocked) item {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFF4F4F4))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1163,7 +1173,7 @@ private fun WalletScreen(
                     }
                 }
             }
-            item {
+            if (moreUnlocked) item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Historia operacji", fontSize = 19.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                     TextButton(onClick = { historyOpen = !historyOpen }) { Text(if (historyOpen) "Zwiń" else "Pokaż (${history.size})") }
@@ -1178,7 +1188,7 @@ private fun WalletScreen(
                     }) { Text("Cofnij") }
                 }
             }
-            if (historyOpen) {
+            if (moreUnlocked && historyOpen) {
                 val pages = (history.size + 4) / 5
                 val pageItems = history.reversed().drop(historyPage * 5).take(5)
                 if (history.isEmpty()) item { EmptyBox("Historia jest pusta.") }
@@ -1202,6 +1212,26 @@ private fun WalletScreen(
         }
     }
     if (settingsOpen) TipSettingsDialog(current = quickTips, onDismiss = { settingsOpen = false }, onSave = { values -> quickTips = values; prefs.edit().putString("wallet_quick_tips", values.joinToString(",")).apply(); settingsOpen = false })
+    if (pinDialogOpen) AlertDialog(
+        onDismissRequest = { pinDialogOpen = false },
+        title = { Text(if (storedWalletPin.isNullOrBlank()) "Ustaw PIN do sekcji Więcej" else "Wpisz PIN") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(pinInput, { pinInput = it.filter(Char::isDigit).take(8); pinError = null }, label = { Text("PIN (4–8 cyfr)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                if (storedWalletPin.isNullOrBlank()) OutlinedTextField(pinConfirm, { pinConfirm = it.filter(Char::isDigit).take(8); pinError = null }, label = { Text("Powtórz PIN") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                pinError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            if (storedWalletPin.isNullOrBlank()) {
+                if (pinInput.length < 4) pinError = "PIN musi mieć co najmniej 4 cyfry."
+                else if (pinInput != pinConfirm) pinError = "Wpisane PIN-y nie są takie same."
+                else { prefs.edit().putString("wallet_more_pin", pinInput).apply(); moreUnlocked = true; pinDialogOpen = false }
+            } else if (pinInput == storedWalletPin) { moreUnlocked = true; pinDialogOpen = false }
+            else pinError = "Nieprawidłowy PIN."
+        }) { Text(if (storedWalletPin.isNullOrBlank()) "Zapisz PIN" else "Odblokuj") } },
+        dismissButton = { TextButton(onClick = { pinDialogOpen = false }) { Text("Anuluj") } }
+    )
 }
 
 @Composable
