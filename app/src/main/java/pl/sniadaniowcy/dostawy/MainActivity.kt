@@ -3501,7 +3501,7 @@ private fun CommissionRatesDialog(current: List<CommissionRate>, onDismiss: () -
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(item.companyName, fontWeight = FontWeight.Bold)
-                            Text("\${money(item.rate)} / szt.", fontSize = 12.sp, color = Color.Gray)
+                            Text("${money(item.rate)} / szt.", fontSize = 12.sp, color = Color.Gray)
                         }
                         IconButton(onClick = { companyName = item.companyName; rateText = formatNumber(item.rate); editingIndex = index; error = null }) { Icon(Icons.Default.Edit, "Edytuj") }
                         IconButton(onClick = { rates = rates.filterIndexed { i, _ -> i != index }; if (editingIndex == index) { editingIndex = -1; companyName = ""; rateText = "" } }) { Icon(Icons.Default.Delete, "Usuń", tint = MaterialTheme.colorScheme.error) }
