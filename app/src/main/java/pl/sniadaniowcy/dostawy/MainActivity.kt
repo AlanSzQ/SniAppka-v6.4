@@ -1089,19 +1089,6 @@ private fun WalletScreen(
                     OutlinedTextField(value = amountText, onValueChange = { amountText = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Kwota") }, suffix = { Text("zł") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     Button(onClick = { val amount = amountText.replace(',', '.').toDoubleOrNull() ?: 0.0; transact(if (walletMode == 0) amount else -amount, if (walletMode == 0) "Dodano ręcznie" else "Odjęto ręcznie") }, colors = ButtonDefaults.buttonColors(containerColor = if (walletMode == 0) Color(0xFF208747) else Color(0xFFC62828))) { Text(if (walletMode == 0) "+ Dodaj" else "− Odejmij") }
                 }
-                OutlinedButton(
-                    onClick = {
-                        val target = amountText.replace(',', '.').toDoubleOrNull()
-                        if (target != null && target >= 0) {
-                            val difference = target - balance
-                            if (kotlin.math.abs(difference) >= 0.000001) {
-                                val transaction = WalletTransaction(System.currentTimeMillis(), difference, System.currentTimeMillis(), "Ręczna korekta stanu")
-                                persist(target, history + transaction)
-                            }
-                            amountText = ""
-                        }
-                    }, modifier = Modifier.fillMaxWidth()
-                ) { Text("Ustaw stan na tę kwotę") }
             }
             if (moreUnlocked) item {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFF4F4F4))) {
