@@ -1064,7 +1064,7 @@ private fun WalletScreen(
             }
             item {
                 OutlinedButton(onClick = {
-                    pinInput = ""; pinConfirm = ""; pinError = null; pinDialogOpen = true
+                    if (moreUnlocked) moreUnlocked = false else { pinInput = ""; pinConfirm = ""; pinError = null; pinDialogOpen = true }
                 }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text(if (moreUnlocked) "Ukryj więcej" else "Więcej") }
             }
             item {
