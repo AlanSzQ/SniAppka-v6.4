@@ -1634,8 +1634,6 @@ private fun OrderCard(
                         Button(
                             onClick = {
                                 if (!deliveryConfirming) {
-                                    deliveryConfirming = true
-                                    deliveryConfirming = false
                                     onDeliveredToday(order.id, true)
                                 }
                             },
