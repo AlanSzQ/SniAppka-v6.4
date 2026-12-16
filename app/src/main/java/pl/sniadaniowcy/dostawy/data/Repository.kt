@@ -6,7 +6,7 @@ import kotlinx.coroutines.withContext
 class Repository(private val db: AppDatabase) {
     suspend fun companies() = withContext(Dispatchers.IO) { db.getCompanies() }
     suspend fun company(id: Long) = withContext(Dispatchers.IO) { db.getCompany(id) }
-    suspend fun orders(companyId: Long) = withContext(Dispatchers.IO) { db.getOrders(companyId) }
+    suspend fun orders(companyId: Long) = withContext(Dispatchers.IO) { db.getOrders(companyId, includeDelivered = false) }
     suspend fun todayOrders() = withContext(Dispatchers.IO) { db.getTodayOrders() }
     suspend fun activeOrderCount(companyId: Long) = withContext(Dispatchers.IO) { db.activeOrderCountToday(companyId) }
     suspend fun addCompany(c: Company) = withContext(Dispatchers.IO) { db.insertCompany(c) }
