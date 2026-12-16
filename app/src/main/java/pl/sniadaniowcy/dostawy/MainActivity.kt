@@ -34,6 +34,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -3417,6 +3419,83 @@ private fun InvoiceScreen(
             Spacer(Modifier.height(10.dp))
         }
     }
+}
+
+
+@Composable
+private fun WalletPinSettingsDialog(currentPin: String?, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var oldPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (currentPin.isNullOrBlank()) "Ustaw PIN portfela" else "Zmień PIN portfela") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!currentPin.isNullOrBlank()) OutlinedTextField(oldPin, { oldPin = it.filter(Char::isDigit).take(8); error = null }, label = { Text("Obecny PIN") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(8); error = null }, label = { Text("Nowy PIN (4–8 cyfr)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                OutlinedTextField(confirmPin, { confirmPin = it.filter(Char::isDigit).take(8); error = null }, label = { Text("Powtórz nowy PIN") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                when {
+                    !currentPin.isNullOrBlank() && oldPin != currentPin -> error = "Obecny PIN jest nieprawidłowy."
+                    newPin.length < 4 -> error = "PIN musi mieć co najmniej 4 cyfry."
+                    newPin != confirmPin -> error = "Nowe PIN-y nie są takie same."
+                    else -> onSave(newPin)
+                }
+            }) { Text("Zapisz PIN") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+    )
+}
+
+@Composable
+private fun CommissionRatesDialog(current: List<CommissionRate>, onDismiss: () -> Unit, onSave: (List<CommissionRate>) -> Unit) {
+    var rates by remember(current) { mutableStateOf(current) }
+    var companyName by remember { mutableStateOf("") }
+    var rateText by remember { mutableStateOf("") }
+    var editingIndex by remember { mutableIntStateOf(-1) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Prowizje za firmy") },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (rates.isEmpty()) Text("Nie dodano jeszcze żadnej firmy.", color = Color.Gray)
+                rates.forEachIndexed { index, item ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.companyName, fontWeight = FontWeight.Bold)
+                            Text("\${money(item.rate)} / szt.", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        IconButton(onClick = { companyName = item.companyName; rateText = formatNumber(item.rate); editingIndex = index; error = null }) { Icon(Icons.Default.Edit, "Edytuj") }
+                        IconButton(onClick = { rates = rates.filterIndexed { i, _ -> i != index }; if (editingIndex == index) { editingIndex = -1; companyName = ""; rateText = "" } }) { Icon(Icons.Default.Delete, "Usuń", tint = MaterialTheme.colorScheme.error) }
+                    }
+                    HorizontalDivider()
+                }
+                Text(if (editingIndex >= 0) "Edytuj firmę" else "Dodaj firmę", fontWeight = FontWeight.Bold)
+                OutlinedTextField(companyName, { companyName = it; error = null }, label = { Text("Nazwa firmy") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(rateText, { rateText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }; error = null }, label = { Text("Stawka za sztukę") }, suffix = { Text("zł") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                Button(onClick = {
+                    val rate = rateText.replace(',', '.').toDoubleOrNull()
+                    if (companyName.isBlank() || rate == null || rate < 0.0) error = "Podaj nazwę firmy i prawidłową stawkę."
+                    else {
+                        val entry = CommissionRate(companyName.trim(), rate)
+                        rates = if (editingIndex >= 0) rates.mapIndexed { i, old -> if (i == editingIndex) entry else old } else rates + entry
+                        editingIndex = -1; companyName = ""; rateText = ""; error = null
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (editingIndex >= 0) "Zapisz zmiany" else "Dodaj firmę") }
+                if (editingIndex >= 0) TextButton(onClick = { editingIndex = -1; companyName = ""; rateText = ""; error = null }) { Text("Anuluj edycję") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(rates) }) { Text("Zapisz stawki") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+    )
 }
 
 @Composable
