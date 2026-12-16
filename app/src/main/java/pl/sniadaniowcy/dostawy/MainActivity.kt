@@ -121,6 +121,25 @@ private data class LooseNote(
     val updatedAt: Long
 )
 
+private data class CommissionRate(val companyName: String, val rate: Double)
+
+private fun loadCommissionRates(context: Context): List<CommissionRate> = runCatching {
+    val raw = context.getSharedPreferences("earnings_commissions", Context.MODE_PRIVATE).getString("rates", "[]") ?: "[]"
+    val array = JSONArray(raw)
+    (0 until array.length()).mapNotNull { i ->
+        val item = array.getJSONObject(i)
+        val name = item.optString("name").trim()
+        val rate = item.optDouble("rate", -1.0)
+        if (name.isNotBlank() && rate >= 0.0) CommissionRate(name, rate) else null
+    }
+}.getOrDefault(emptyList())
+
+private fun saveCommissionRates(context: Context, rates: List<CommissionRate>) {
+    val array = JSONArray()
+    rates.forEach { rate -> array.put(JSONObject().put("name", rate.companyName).put("rate", rate.rate)) }
+    context.getSharedPreferences("earnings_commissions", Context.MODE_PRIVATE).edit().putString("rates", array.toString()).apply()
+}
+
 private data class InvoiceProduct(
     val id: Long,
     val category: String,
