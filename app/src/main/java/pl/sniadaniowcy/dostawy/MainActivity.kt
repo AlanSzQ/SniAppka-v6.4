@@ -9,6 +9,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.LocationManager
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.common.api.ResolvableApiException
 import android.provider.OpenableColumns
 import android.net.Uri
 import android.os.Build
@@ -314,6 +319,31 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivity(intent) }
     }
 
+    private fun requestEnableLocation() {
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L).build()
+        val settingsRequest = LocationSettingsRequest.Builder()
+            .addLocationRequest(request)
+            .setAlwaysShow(true)
+            .build()
+        LocationServices.getSettingsClient(this).checkLocationSettings(settingsRequest)
+            .addOnSuccessListener { locationEnabled = isLocationEnabled() }
+            .addOnFailureListener { error ->
+                if (error is ResolvableApiException) {
+                    runCatching { error.startResolutionForResult(this, 1001) }
+                        .onFailure { openLocationSettings() }
+                } else openLocationSettings()
+            }
+    }
+
+    @Deprecated("Deprecated in Android API; retained for location settings resolution compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1001) {
+            locationEnabled = isLocationEnabled()
+            locationPromptOpened = false
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         locationEnabled = isLocationEnabled()
@@ -351,10 +381,10 @@ class MainActivity : ComponentActivity() {
                                 locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                             } else {
                                 locationPromptOpened = true
-                                openLocationSettings()
+                                requestEnableLocation()
                             }
                         },
-                        onOpenLocationSettings = { locationPromptOpened = true; openLocationSettings() }
+                        onOpenLocationSettings = { locationPromptOpened = true; requestEnableLocation() }
                     )
                     return@SniadaniowcyTheme
                 }
@@ -790,7 +820,7 @@ private fun LocationRequiredScreen(
                 color = Color.DarkGray
             )
             Spacer(Modifier.height(20.dp))
-            Button(onClick = if (locationEnabled) onEnableLocation else onOpenLocationSettings, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Button(onClick = onEnableLocation, modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Icon(Icons.Default.MyLocation, null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (locationEnabled) "Zezwól na lokalizację" else "Włącz lokalizację", fontWeight = FontWeight.Bold)
@@ -1605,13 +1635,8 @@ private fun OrderCard(
                             onClick = {
                                 if (!deliveryConfirming) {
                                     deliveryConfirming = true
-                                    deliveryScope.launch {
-                                        // Zostaw przycisk na ekranie na moment, żeby animacja była naprawdę widoczna
-                                        delay(130)
-                                        deliveryConfirming = false
-                                        delay(120)
-                                        onDeliveredToday(order.id, true)
-                                    }
+                                    deliveryConfirming = false
+                                    onDeliveredToday(order.id, true)
                                 }
                             },
                             enabled = !today.deliveredToday && !deliveryConfirming,
@@ -1998,7 +2023,7 @@ private fun OrderFormScreen(companyId: Long, existing: DeliveryOrder? = null, on
     var details by remember(existing) { mutableStateOf(existing?.details.orEmpty()) }
     var recurring by remember(existing) { mutableStateOf(existing?.isRecurring ?: false) }
     var selectedDays by remember(existing) { mutableStateOf(existing?.recurrenceDays ?: emptySet()) }
-    var oneTimeDate by remember(existing) { mutableStateOf(existing?.scheduledDate ?: LocalDate.now()) }
+    var oneTimeDate by remember(existing) { mutableStateOf(existing?.scheduledDate ?: LocalDate.now().plusDays(1)) }
     var notificationEnabled by remember(existing) {
         mutableStateOf(existing?.let { NotificationHelper.isOrderNotificationEnabled(context, companyId, it.title, it.details) } ?: true)
     }
@@ -2412,7 +2437,7 @@ private fun EarningsFormScreen(settings: WageSettings, existing: WorkEntry? = nu
     var pay by remember(existing?.id) { mutableStateOf(formatNumber(existing?.basePay ?: settings.basePay)) }
     var hours by remember(existing?.id) { mutableStateOf(formatNumber(existing?.baseHours ?: settings.baseHours)) }
     var start by remember(existing?.id) { mutableStateOf(existing?.let { minutesText(it.startMinutes) } ?: "05:00") }
-    var end by remember(existing?.id) { mutableStateOf(existing?.let { minutesText(it.endMinutes) } ?: "11:00") }
+    var end by remember(existing?.id) { mutableStateOf(existing?.let { minutesText(it.endMinutes) } ?: "12:15") }
     var commissions by remember(existing?.id) { mutableStateOf(existing?.commissions?.joinToString(" + ") { formatNumber(it) } ?: "") }
     var homeWork by remember(existing?.id) { mutableStateOf(existing?.let { minutesText(it.homeWorkMinutes) } ?: "00:00") }
     var reason by remember(existing?.id) { mutableStateOf(existing?.overtimeReason ?: "") }
@@ -2935,6 +2960,7 @@ private fun NotesScreen(
             placeholder = { Text("Wpisz tutaj luźne notatki…") },
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .padding(padding)
                 .padding(14.dp),
             textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
@@ -3445,7 +3471,7 @@ private fun SettingsScreen(companies: List<Company>, onCompanies: () -> Unit,
                 }
             }
             if (status.isNotBlank()) item { Text(status, color = BrandBlue, fontWeight = FontWeight.Bold) }
-            item { Spacer(Modifier.height(12.dp)); Text("ŚniAppka • wersja 6.1 • autor: Alan Grabowski", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.navigationBarsPadding().padding(bottom = 8.dp)) }
+            item { Spacer(Modifier.height(12.dp)); Text("ŚniAppka • wersja 6.5 • autor: Alan Grabowski", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.navigationBarsPadding().padding(bottom = 8.dp)) }
         }
     }
 }
