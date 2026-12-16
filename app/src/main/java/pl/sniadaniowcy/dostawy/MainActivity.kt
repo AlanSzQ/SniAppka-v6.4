@@ -393,6 +393,7 @@ class MainActivity : ComponentActivity() {
             SniadaniowcyTheme {
                 val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
                     locationPermissionGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true || result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+                    if (locationPermissionGranted && !isLocationEnabled()) requestEnableLocation()
                 }
                 if (!locationEnabled || !locationPermissionGranted) {
                     LocationRequiredScreen(
