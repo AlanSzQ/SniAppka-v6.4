@@ -2482,6 +2482,8 @@ private fun WorkEntryCard(entry: WorkEntry, onEdit: () -> Unit, onDelete: () -> 
 @Composable
 private fun EarningsFormScreen(settings: WageSettings, existing: WorkEntry? = null, onBack: () -> Unit, onSave: (WorkEntry) -> Unit) {
     val context = LocalContext.current
+    val commissionRates = remember { loadCommissionRates(context) }
+    var commissionQuantities by remember(existing?.id) { mutableStateOf(commissionRates.associate { it.companyName to "" }) }
     var date by remember(existing?.id) { mutableStateOf(existing?.date ?: LocalDate.now()) }
     var pay by remember(existing?.id) { mutableStateOf(formatNumber(existing?.basePay ?: settings.basePay)) }
     var hours by remember(existing?.id) { mutableStateOf(formatNumber(existing?.baseHours ?: settings.baseHours)) }
@@ -2511,7 +2513,12 @@ private fun EarningsFormScreen(settings: WageSettings, existing: WorkEntry? = nu
         val em = if (isVacation) 0 else parseTimeMinutes(end)
         val home = if (isVacation) 0 else parseTimeMinutes(homeWork)
         if (p == null || p < 0 || h == null || h <= 0 || sm == null || em == null || (!isVacation && em < sm) || home == null) return null
-        val comm = if (isVacation) emptyList() else commissions.replace(',', '.').split(Regex("[+;\\s]+")) .mapNotNull { it.trim().takeIf(String::isNotBlank)?.toDoubleOrNull() }
+        val otherCommissions = commissions.replace(',', '.').split(Regex("[+;\\s]+")).mapNotNull { it.trim().takeIf(String::isNotBlank)?.toDoubleOrNull() }
+        val calculatedCommissions = commissionRates.mapNotNull { rate ->
+            val quantity = commissionQuantities[rate.companyName]?.toIntOrNull() ?: 0
+            if (quantity > 0) rate.rate * quantity else null
+        }
+        val comm = if (isVacation) emptyList() else otherCommissions + calculatedCommissions
         return WorkEntry(
             id = existing?.id ?: 0L,
             date = date,
@@ -2578,15 +2585,39 @@ private fun EarningsFormScreen(settings: WageSettings, existing: WorkEntry? = nu
                     }
                 }
             }
+            if (!isVacation && commissionRates.isNotEmpty()) item {
+                Card(colors = CardDefaults.cardColors(containerColor = SoftGray), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("PROWIZJE FIRMOWE", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                        commissionRates.forEach { rate ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(rate.companyName, fontWeight = FontWeight.Bold)
+                                    Text("${money(rate.rate)} / szt.", fontSize = 11.sp, color = Color.Gray)
+                                }
+                                OutlinedTextField(
+                                    value = commissionQuantities[rate.companyName].orEmpty(),
+                                    onValueChange = { value -> commissionQuantities = commissionQuantities.toMutableMap().apply { put(rate.companyName, value.filter(Char::isDigit)) } },
+                                    label = { Text("Ilość") },
+                                    singleLine = true,
+                                    modifier = Modifier.width(105.dp),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                                Text("${money((commissionQuantities[rate.companyName]?.toIntOrNull() ?: 0) * rate.rate)}", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
             if (!isVacation) item {
                 OutlinedTextField(
                     value = commissions,
                     onValueChange = { value ->
                         commissions = value.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == ',' || ch == '.' }
                     },
-                    label = { Text("Prowizje") },
+                    label = { Text("Inne prowizje (zł)") },
                     placeholder = { Text("np. 1 + 10") },
-                    supportingText = { Text("Kilka prowizji wpisz ze znakiem +, np. 1 + 10") },
+                    supportingText = { Text("Dodatkowe kwoty poza prowizjami firmowymi") },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     singleLine = true
