@@ -3425,6 +3425,9 @@ private fun SettingsScreen(companies: List<Company>, onCompanies: () -> Unit,
     val context = LocalContext.current
     var status by remember { mutableStateOf("") }
     var soundDialogOpen by remember { mutableStateOf(false) }
+    var commissionDialogOpen by remember { mutableStateOf(false) }
+    var commissionRates by remember { mutableStateOf(loadCommissionRates(context)) }
+    var pinSettingsOpen by remember { mutableStateOf(false) }
     var systemSounds by remember { mutableStateOf(NotificationHelper.availableSystemSounds(context, 5)) }
     var selectedSound by remember { mutableStateOf(NotificationHelper.selectedSound(context)) }
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -3443,6 +3446,17 @@ private fun SettingsScreen(companies: List<Company>, onCompanies: () -> Unit,
             status = "Ustawiono własny dźwięk powiadomienia."
         }
     }
+
+    if (pinSettingsOpen) WalletPinSettingsDialog(
+        currentPin = context.getSharedPreferences("sniadaniowcy_prefs", Context.MODE_PRIVATE).getString("wallet_more_pin", null),
+        onDismiss = { pinSettingsOpen = false },
+        onSave = { newPin -> context.getSharedPreferences("sniadaniowcy_prefs", Context.MODE_PRIVATE).edit().putString("wallet_more_pin", newPin).apply(); pinSettingsOpen = false; status = "PIN portfela został zmieniony." }
+    )
+    if (commissionDialogOpen) CommissionRatesDialog(
+        current = commissionRates,
+        onDismiss = { commissionDialogOpen = false },
+        onSave = { rates -> commissionRates = rates; saveCommissionRates(context, rates); commissionDialogOpen = false; status = "Zapisano stawki prowizji." }
+    )
 
     if (soundDialogOpen) {
         AlertDialog(
@@ -3478,6 +3492,8 @@ private fun SettingsScreen(companies: List<Company>, onCompanies: () -> Unit,
     Scaffold(topBar = { SafeTopBar("Ustawienia") }, bottomBar = { BottomMenu(9, onCompanies, onPacking, onMap, onEarnings, onCalculator, onMessages, onNotes, onInvoice, {}, onWallet) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BrandHeader(); Text("GPS i powiadomienia", fontWeight = FontWeight.Black, fontSize = 20.sp) }
+            item { SettingsButton(Icons.Default.Payments, "Ustaw prowizje za firmy") { commissionDialogOpen = true } }
+            item { SettingsButton(Icons.Default.Lock, "Ustaw / zmień PIN sekcji Więcej w portfelu") { pinSettingsOpen = true } }
             item { SettingsButton(Icons.Default.LocationOn, "Zezwól na dokładną lokalizację") { locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) } }
             if (Build.VERSION.SDK_INT >= 33) item { SettingsButton(Icons.Default.Notifications, "Zezwól na powiadomienia") { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
             item { SettingsButton(Icons.Default.MyLocation, "Włącz lokalizację „Zawsze”") {
