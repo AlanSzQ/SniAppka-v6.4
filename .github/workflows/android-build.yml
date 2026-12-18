@@ -12,6 +12,17 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Verify Android project builds
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+
       - name: Create Android Studio project ZIP
         run: |
           zip -r SniAppka-v6.5-AndroidStudio.zip . \
