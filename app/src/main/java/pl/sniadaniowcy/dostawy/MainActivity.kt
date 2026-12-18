@@ -21,6 +21,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.fragment.app.FragmentActivity
 import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1054,10 +1055,15 @@ private fun WalletScreen(
                     pinError = null
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
-                        errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                        errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.ERROR_CANCELED
-                    ) pinError = errString.toString()
+                    ) {
+                        pinInput = ""
+                        pinConfirm = ""
+                        pinError = if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) null else errString.toString()
+                        pinDialogOpen = true
+                    }
                 }
                 override fun onAuthenticationFailed() {
                     pinError = "Nie rozpoznano odcisku palca. Spróbuj ponownie lub użyj PIN-u."
@@ -1091,8 +1097,33 @@ private fun WalletScreen(
             }
             item {
                 OutlinedButton(onClick = {
-                    if (moreUnlocked) moreUnlocked = false else { pinInput = ""; pinConfirm = ""; pinError = null; pinDialogOpen = true }
-                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Lock, null); Spacer(Modifier.width(8.dp)); Text(if (moreUnlocked) "Ukryj więcej" else "Więcej") }
+                    if (moreUnlocked) {
+                        moreUnlocked = false
+                    } else if (storedWalletPin.isNullOrBlank()) {
+                        pinInput = ""
+                        pinConfirm = ""
+                        pinError = null
+                        pinDialogOpen = true
+                    } else {
+                        pinInput = ""
+                        pinError = null
+                        val biometricStatus = BiometricManager.from(context)
+                            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        if (biometricStatus == BiometricManager.BIOMETRIC_SUCCESS) {
+                            val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                                .setTitle("Odblokuj sekcję Więcej")
+                                .setSubtitle("Przyłóż palec do czytnika")
+                                .setAllowedAuthenticators(BiometricPrompt.Authenticators.BIOMETRIC_WEAK)
+                                .setNegativeButtonText("Użyj PIN-u")
+                                .build()
+                            biometricPrompt.authenticate(promptInfo)
+                        } else {
+                            pinConfirm = ""
+                            pinError = "Odcisk palca jest niedostępny. Odblokuj PIN-em."
+                            pinDialogOpen = true
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Icon(if (moreUnlocked) Icons.Default.LockOpen else Icons.Default.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text(if (moreUnlocked) "Ukryj więcej" else "Więcej") }
             }
             item {
                 TabRow(selectedTabIndex = walletMode, containerColor = Color(0xFFF3F3F3), contentColor = Color.Black) {
