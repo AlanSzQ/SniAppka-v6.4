@@ -19,7 +19,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricPrompt
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -322,7 +323,7 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: MainViewModel by viewModels()
     private var locationEnabled by mutableStateOf(false)
     private var locationPermissionGranted by mutableStateOf(false)
@@ -1040,6 +1041,30 @@ private fun WalletScreen(
     var pinConfirm by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
     val storedWalletPin = prefs.getString("wallet_more_pin", null)
+    val biometricPrompt = remember(context) {
+        val activity = context as FragmentActivity
+        BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    moreUnlocked = true
+                    pinDialogOpen = false
+                    pinInput = ""
+                    pinError = null
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                        errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                        errorCode != BiometricPrompt.ERROR_CANCELED
+                    ) pinError = errString.toString()
+                }
+                override fun onAuthenticationFailed() {
+                    pinError = "Nie rozpoznano odcisku palca. Spróbuj ponownie lub użyj PIN-u."
+                }
+            }
+        )
+    }
     fun persist(newBalance: Double, newHistory: List<WalletTransaction>) {
         balance = newBalance
         history = newHistory.takeLast(20)
@@ -1240,7 +1265,23 @@ private fun WalletScreen(
             } else if (pinInput == storedWalletPin) { moreUnlocked = true; pinDialogOpen = false }
             else pinError = "Nieprawidłowy PIN."
         }) { Text(if (storedWalletPin.isNullOrBlank()) "Zapisz PIN" else "Odblokuj") } },
-        dismissButton = { TextButton(onClick = { pinDialogOpen = false }) { Text("Anuluj") } }
+        dismissButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!storedWalletPin.isNullOrBlank()) {
+                    TextButton(onClick = {
+                        pinError = null
+                        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                            .setTitle("Odblokuj sekcję Więcej")
+                            .setSubtitle("Potwierdź tożsamość odciskiem palca")
+                            .setAllowedAuthenticators(BiometricPrompt.Authenticators.BIOMETRIC_WEAK)
+                            .setNegativeButtonText("Użyj PIN-u")
+                            .build()
+                        biometricPrompt.authenticate(promptInfo)
+                    }) { Icon(Icons.Default.Fingerprint, null); Spacer(Modifier.width(4.dp)); Text("Palcem") }
+                }
+                TextButton(onClick = { pinDialogOpen = false }) { Text("Anuluj") }
+            }
+        }
     )
 }
 
