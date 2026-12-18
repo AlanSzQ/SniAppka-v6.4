@@ -25,6 +25,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -2962,7 +2963,12 @@ private fun MessagesScreen(
                 ) {
                     Icon(Icons.Default.Send, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(message, fontWeight = FontWeight.Bold)
+                    Text(
+                        message,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE)
+                    )
                 }
             }
         }
