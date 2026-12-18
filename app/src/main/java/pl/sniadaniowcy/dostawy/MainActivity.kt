@@ -3020,9 +3020,9 @@ private fun NotesScreen(
             },
             placeholder = { Text("Wpisz tutaj luźne notatki…") },
             modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
                 .padding(padding)
+                .imePadding()
+                .fillMaxSize()
                 .padding(14.dp),
             textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
             shape = RoundedCornerShape(14.dp)
